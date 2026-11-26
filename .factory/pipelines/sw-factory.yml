@@ -6,7 +6,6 @@ inputs:
 steps:
   - id: plan
     agent: sw-planner
-    maxVisits: 5
     task: |-
       Inspect the repository instructions and the GitHub issue at ${{ inputs.issue_url }} using gh.
       Produce a focused implementation plan and identify acceptance criteria and relevant checks.
@@ -21,13 +20,11 @@ steps:
       prompt: |-
         The planner is blocked. Please answer or clarify so planning can continue.
         Blocker: ${{ steps.plan.response }}
-    maxVisits: 5
     transitions:
       completed: plan
 
   - id: build
     agent: sw-builder
-    maxVisits: 5
     task: |-
       Implement the plan for the GitHub issue: ${{ inputs.issue_url }}
       Plan: ${{ steps.plan.response }}
@@ -45,7 +42,6 @@ steps:
       prompt: |-
         The builder is blocked. Please provide the missing guidance; implementation will resume afterward.
         Blocker: ${{ steps.build.response }}
-    maxVisits: 5
     transitions:
       completed: build
 
@@ -59,15 +55,14 @@ steps:
         mise run test
         mise run docs
       timeout: 3600000
-    outputs:
-      stdout: true
-      stderr: true
+      outputs:
+        stdout: true
+        stderr: true
     transitions:
       completed: check_gate
 
   - id: check_gate
     agent: sw-check-gate
-    maxVisits: 5
     task: |-
       Verify from the captured shell output that all five required mise checks ran and passed:
       check, check-format, lint, test, docs.
@@ -80,7 +75,6 @@ steps:
 
   - id: review
     agent: sw-reviewer
-    maxVisits: 5
     task: |-
       Independently review the working-tree diff and check results for correctness, regressions,
       and missing tests. Do not modify files.
@@ -99,7 +93,6 @@ steps:
       prompt: |-
         The independent reviewer is blocked. Please clarify or direct the next step.
         Blocker: ${{ steps.review.response }}
-    maxVisits: 5
     transitions:
       completed: review
 
@@ -111,7 +104,6 @@ steps:
         or reject to stop without publishing.
         Issue: ${{ inputs.issue_url }}
       choices: [approved, changes_requested, rejected]
-    maxVisits: 5
     transitions:
       approved: publish
       changes_requested: plan
@@ -119,7 +111,6 @@ steps:
 
   - id: publish
     agent: sw-publisher
-    maxVisits: 1
     task: |-
       After human approval, inspect the current branch and working-tree diff. Stage only changes
       belonging to this issue; stop if unrelated/pre-existing changes cannot safely be excluded.
@@ -138,6 +129,5 @@ steps:
       prompt: |-
         The publisher cannot safely complete PR creation. Please advise how to proceed.
         Blocker: ${{ steps.publish.response }}
-    maxVisits: 3
     transitions:
       completed: publish
