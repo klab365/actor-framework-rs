@@ -11,8 +11,19 @@ steps:
       Inspect the repository instructions and the GitHub issue at ${{ inputs.issue_url }} using gh.
       Produce a focused implementation plan and identify acceptance criteria and relevant checks.
       Human feedback from the previous review, if any: ${{ steps.approval.response }}
+      Human clarification, if any: ${{ steps.ask_planner.response }}
     transitions:
       completed: build
+      blocked: ask_planner
+
+  - id: ask_planner
+    human:
+      prompt: |-
+        The planner is blocked. Please answer or clarify so planning can continue.
+        Blocker: ${{ steps.plan.response }}
+    maxVisits: 5
+    transitions:
+      completed: plan
 
   - id: build
     agent: sw-builder
@@ -24,8 +35,19 @@ steps:
       Independent review feedback: ${{ steps.review.response }}
       Human review feedback: ${{ steps.approval.response }}
       Preserve unrelated working-tree changes. Do not commit, push, or create a PR.
+      Human clarification, if any: ${{ steps.ask_builder.response }}
     transitions:
       completed: checks
+      blocked: ask_builder
+
+  - id: ask_builder
+    human:
+      prompt: |-
+        The builder is blocked. Please provide the missing guidance; implementation will resume afterward.
+        Blocker: ${{ steps.build.response }}
+    maxVisits: 5
+    transitions:
+      completed: build
 
   - id: checks
     shell:
@@ -37,9 +59,9 @@ steps:
         mise run test
         mise run docs
       timeout: 3600000
-      outputs:
-        stdout: true
-        stderr: true
+    outputs:
+      stdout: true
+      stderr: true
     transitions:
       completed: check_gate
 
@@ -65,10 +87,21 @@ steps:
       Issue: ${{ inputs.issue_url }}
       Plan: ${{ steps.plan.response }}
       Check output: ${{ steps.checks.stdout }}
-      Return findings with actionable correction feedback, or completed if there are none.
+      Compare the implementation with the plan and acceptance criteria above. Return findings with actionable correction feedback, or completed if there are none.
+      If blocked and unable to complete the review, explain why and return blocked.
     transitions:
       completed: approval
       findings: build
+      blocked: ask_reviewer
+
+  - id: ask_reviewer
+    human:
+      prompt: |-
+        The independent reviewer is blocked. Please clarify or direct the next step.
+        Blocker: ${{ steps.review.response }}
+    maxVisits: 5
+    transitions:
+      completed: review
 
   - id: approval
     human:
@@ -95,5 +128,16 @@ steps:
       Do not publish a crate release. Report the commit and PR URL; do not claim unconfirmed actions.
       Issue: ${{ inputs.issue_url }}
       Plan: ${{ steps.plan.response }}
+      Human clarification, if any: ${{ steps.ask_publisher.response }}
     transitions:
       completed: end
+      blocked: ask_publisher
+
+  - id: ask_publisher
+    human:
+      prompt: |-
+        The publisher cannot safely complete PR creation. Please advise how to proceed.
+        Blocker: ${{ steps.publish.response }}
+    maxVisits: 3
+    transitions:
+      completed: publish
