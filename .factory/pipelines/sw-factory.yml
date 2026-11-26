@@ -32,7 +32,7 @@ steps:
       Independent review feedback: ${{ steps.review.response }}
       Human review feedback: ${{ steps.approval.response }}
       Preserve unrelated working-tree changes. Do not commit, push, or create a PR.
-      Human clarification, if any: ${{ steps.ask_builder.response }}
+      Human clarification(s), if any (treat prior answers as binding; do not ask again): ${{ steps.ask_builder.response }}
     transitions:
       completed: checks
       blocked: ask_builder
@@ -40,7 +40,7 @@ steps:
   - id: ask_builder
     human:
       prompt: |-
-        The builder is blocked. Please provide the missing guidance; implementation will resume afterward.
+        The builder reports a concrete blocker after considering the issue, plan, repository conventions, and all prior answers. Please answer only the unresolved question below; do not repeat earlier guidance.
         Blocker: ${{ steps.build.response }}
     transitions:
       completed: build
